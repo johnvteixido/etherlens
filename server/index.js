@@ -10,6 +10,17 @@ const { LRUCache } = require('lru-cache');
 const { activeDefender, securityStatusHandler } = require('./aiDefender');
 const logger = require('./logger');
 
+// --- STARTUP SECURITY VALIDATION ---
+const API_KEY = process.env.API_KEY;
+if (!API_KEY) {
+    if (process.env.NODE_ENV === 'production') {
+        logger.error('FATAL: API_KEY environment variable is not set. Refusing to start in production.');
+        process.exit(1);
+    }
+    logger.warn('WARNING: API_KEY is not set. Using insecure default. Set API_KEY before deploying!');
+}
+const RESOLVED_API_KEY = API_KEY || 'etherlens_dev_only';
+
 const app = express();
 const PORT = process.env.PORT || 3001;
 
@@ -18,8 +29,30 @@ const PORT = process.env.PORT || 3001;
 // 1. Live AI Defense
 app.use(activeDefender);
 
-// 2. Security headers
-app.use(helmet());
+// 2. Security headers (Helmet hardened)
+app.use(helmet({
+    contentSecurityPolicy: {
+        directives: {
+            defaultSrc: ["'self'"],
+            scriptSrc: ["'self'"],
+            styleSrc: ["'self'", "'unsafe-inline'"],
+            imgSrc: ["'self'", 'data:'],
+            connectSrc: ["'self'"],
+            fontSrc: ["'self'", 'https://fonts.gstatic.com'],
+            objectSrc: ["'none'"],
+            frameAncestors: ["'none'"],
+        },
+    },
+    frameguard: { action: 'sameorigin' },
+    noSniff: true,
+    referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+    xssFilter: true,
+    hsts: {
+        maxAge: 31536000,
+        includeSubDomains: true,
+        preload: true,
+    },
+}));
 
 // 3. Strict CORS
 const ALLOWED_ORIGINS = (process.env.CORS_ORIGINS || 'http://localhost:5173').split(',');
@@ -83,11 +116,9 @@ try {
 const queryCache = new LRUCache({ max: 50, ttl: 1000 * 5 });
 
 // --- API KEY AUTHENTICATION ---
-const API_KEY = process.env.API_KEY || 'etherlens_admin';
-
 function requireApiKey(req, res, next) {
     const key = req.headers['x-api-key'];
-    if (!key || key !== API_KEY) {
+    if (!key || key !== RESOLVED_API_KEY) {
         return res.status(403).json({ error: 'Forbidden: invalid or missing API key.' });
     }
     next();
@@ -96,7 +127,7 @@ function requireApiKey(req, res, next) {
 // --- SANITIZE QUERY INPUT ---
 function sanitize(str, maxLen = 128) {
     if (typeof str !== 'string') return '';
-    return str.replace(/['"`;\\]/g, '').slice(0, maxLen);
+    return str.replace(/['"`;\\/]/g, '').slice(0, maxLen);
 }
 
 // ============================================================
@@ -131,7 +162,7 @@ app.get('/api/search', requireApiKey, (req, res) => {
         res.json(response);
     } catch (e) {
         logger.error(`Search Error: ${e.message}`, { query: raw });
-        res.status(500).json({ error: 'Search failed.', detail: e.message });
+        res.status(500).json({ error: 'Search failed.' });
     }
 });
 
@@ -150,7 +181,7 @@ app.get('/api/stats', requireApiKey, (req, res) => {
         res.json(response);
     } catch (e) {
         logger.error(`Stats Error: ${e.message}`);
-        res.status(500).json({ error: 'Stats retrieval failed.', detail: e.message });
+        res.status(500).json({ error: 'Stats retrieval failed.' });
     }
 });
 
@@ -161,7 +192,7 @@ app.get('/api/ai/insights', requireApiKey, (req, res) => {
     try {
         const response = {
             categories: db.prepare('SELECT device_type, COUNT(*) as count FROM hosts GROUP BY device_type ORDER BY count DESC LIMIT 10').all(),
-            high_risk_hosts: db.prepare("SELECT ip_address, port, banner, device_type FROM hosts WHERE risk_level IN ('High','Critical') LIMIT 10").all(),
+            high_risk_hosts: db.prepare("SELECT ip_address, port, banner, device_type, country FROM hosts WHERE risk_level IN ('High','Critical') ORDER BY timestamp DESC LIMIT 10").all(),
         };
         queryCache.set('ai_insights', response);
         res.json(response);
@@ -180,7 +211,7 @@ app.get('/healthz', (_req, res) => res.json({ status: 'ok', ts: Date.now() }));
 // 404
 app.use((_req, res) => res.status(404).json({ error: 'Not found.' }));
 
-// Global error handler
+// Global error handler — never leak internals
 app.use((err, _req, res, _next) => {
     logger.error(`Unhandled Error: ${err.message}`, { stack: err.stack });
     res.status(500).json({ error: 'Internal server error.' });

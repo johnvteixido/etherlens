@@ -37,8 +37,8 @@ async function run() {
         env: { ...process.env, PORT, API_KEY },
         stdio: 'inherit',
     });
-    // Wait for it to be ready
-    await new Promise((r) => setTimeout(r, 1000));
+    // Wait for it to be ready (allow up to 2.5s on slower machines)
+    await new Promise((r) => setTimeout(r, 2500));
 
     let passed = 0;
     let failed = 0;

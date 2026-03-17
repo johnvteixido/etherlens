@@ -6,3 +6,12 @@
 [2026-03-10 11:50:29] INFO: Secured EtherLens API listening on 127.0.0.1:3001 
 [2026-03-10 11:51:10] INFO: Database schema verified & migrated. 
 [2026-03-10 11:51:10] INFO: Secured EtherLens API listening on 127.0.0.1:3001 
+[2026-03-17 07:47:00] INFO: Database schema verified & migrated. 
+[2026-03-17 07:47:01] INFO: Secured EtherLens API listening on 127.0.0.1:3001 
+[2026-03-17 07:47:12] INFO: Database schema verified & migrated. 
+[2026-03-17 07:47:12] INFO: Secured EtherLens API listening on 127.0.0.1:3001 
+[2026-03-17 07:47:14] WARN: [AI DEFENSE] Malicious payload blocked from 127.0.0.1 (local, not banned). 
+[2026-03-17 07:47:40] INFO: Database schema verified & migrated. 
+[2026-03-17 07:47:40] INFO: Secured EtherLens API listening on 127.0.0.1:3001 
+[2026-03-17 07:51:22] INFO: Database schema verified & migrated. 
+[2026-03-17 07:51:22] INFO: Secured EtherLens API listening on 127.0.0.1:3001 
